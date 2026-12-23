@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>¡Hola! 西语单词</title>
+<style>
+:root{--bg:#eef3fb;--card:#fff;--ink:#14244a;--blue:#1d4ed8;--sun:#ffc83d;color-scheme:light}
+@media(prefers-color-scheme:dark){:root{--bg:#0f1830;--card:#1b2747;--ink:#eef2ff;--blue:#8fb0ff;color-scheme:dark}}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.5 system-ui,sans-serif}
+main{max-width:460px;margin:auto;padding:24px 16px}
+h1{margin:0;font:700 2rem Georgia,serif}
+button{font:inherit;padding:12px;border:2px solid var(--blue);border-radius:10px;background:var(--card);color:var(--ink);cursor:pointer}
+nav,.row{display:flex;gap:8px;margin:14px 0}
+nav button,.row button{flex:1}
+nav .on{background:var(--sun);color:#14244a;border-color:var(--sun)}
+.card{background:var(--card);border-top:8px solid var(--sun);border-radius:14px;padding:36px 16px;text-align:center}
+.word{font:700 2.4rem Georgia,serif}
+.opts{display:grid;gap:8px;margin-top:14px}
+</style>
+</head>
+<body>
+<main>
+<h1>¡Hola! 西语单词</h1>
+<p id="stat"></p>
+<nav><button id="tc" class="on">卡片复习</button><button id="tq">小测验</button></nav>
+<div id="view"></div>
+</main>
+<script>
+// 添加单词：[西语, 中文]
+const W=[["hola","你好"],["gracias","谢谢"],["adiós","再见"],["por favor","请"],["sí","是"],["no","不"],["agua","水"],["pan","面包"],["casa","房子"],["libro","书"],["amigo","朋友"],["familia","家庭"],["comer","吃"],["beber","喝"],["hablar","说话"],["hoy","今天"],["mañana","明天"],["trabajo","工作"],["escuela","学校"],["perro","狗"]];
+const DAY=864e5,GAP=[0,1,2,4,7,15]; // 间隔天数
+let S={};try{S=JSON.parse(localStorage.getItem("es-words"))||{}}catch(e){}
+const $=id=>document.getElementById(id);
+function grade(w,ok){
+  const box=ok?Math.min((S[w]?.box||0)+1,5):0;
+  S[w]={box,due:Date.now()+GAP[box]*DAY};
+  try{localStorage.setItem("es-words",JSON.stringify(S))}catch(e){}
+}
+function say(t){
+  if(!window.speechSynthesis)return;
+  const u=new SpeechSynthesisUtterance(t);u.lang="es-ES";u.rate=.85;
+  speechSynthesis.cancel();speechSynthesis.speak(u);
+}
+function stat(){
+  $("stat").textContent=`已掌握 ${W.filter(([w])=>S[w]?.box>=3).length} / ${W.length}`;
+}
+function btn(text,fn,parent){
+  const b=document.createElement("button");b.textContent=text;b.onclick=fn;parent.append(b);return b;
+}
+function cards(){
+  stat();
+  const v=$("view"),due=W.filter(([w])=>!S[w]||S[w].due<=Date.now());
+  if(!due.length){v.innerHTML='<div class="card">今天的复习完成了。明天再来，或者先做小测验。</div>';return}
+  const [es,zh]=due[0];
+  v.innerHTML=`<div class="card"><div class="word" lang="es">${es}</div><p id="ans"></p></div><div class="row"></div><div class="row" id="act"></div>`;
+  const row=v.querySelector(".row");
+  btn("听发音",()=>say(es),row);
+  btn("看意思",()=>{
+    $("ans").textContent=zh;$("act").innerHTML="";
+    btn("没记住",()=>{grade(es,false);W.push(W.splice(W.findIndex(x=>x[0]===es),1)[0]);cards()},$("act"));
+    btn("记住了",()=>{grade(es,true);cards()},$("act"));
+  },row);
+}
+function quiz(){
+  stat();
+  const v=$("view"),mix=[...W].sort(()=>Math.random()-.5),[es,zh]=mix[0];
+  v.innerHTML=`<div class="card"><div class="word" lang="es">${es}</div><p id="ans">选出正确的意思</p></div><div class="opts"></div>`;
+  let done=false;
+  mix.slice(0,4).sort(()=>Math.random()-.5).forEach(([,m])=>btn(m,()=>{
+    if(done)return;done=true;
+    const ok=m===zh;grade(es,ok);stat();say(es);
+    $("ans").textContent=ok?"答对了":`答错了，正确答案是「${zh}」`;
+    btn("下一题",quiz,v);
+  },v.querySelector(".opts")));
+}
+function tab(q){
+  $("tq").className=q?"on":"";$("tc").className=q?"":"on";
+  (q?quiz:cards)();
+}
+$("tc").onclick=()=>tab(false);$("tq").onclick=()=>tab(true);
+tab(false);
+</script>
+</body>
+</html>
